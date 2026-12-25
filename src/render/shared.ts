@@ -152,4 +152,4 @@ export function pass(r: THREE.WebGLRenderer, mat: THREE.Material, rt: THREE.WebG
 }
 
 /* Sky fill is mixed towards grey: eyes adapt to blue shade, cameras balance it, and raw skylight turns tarmac navy. */
-THREE.ShaderChunk.lights_fragment_end = THREE.ShaderChunk.lights_fragment_end.replace('RE_IndirectDiffuse( irradiance', 'iblIrradiance = mix( vec3( dot( iblIrradiance, vec3( .30, .50, .20 ) ) ), iblIrradiance, .52 );\n\tRE_IndirectDiffuse( irradiance');
+THREE.ShaderChunk.lights_fragment_end = THREE.ShaderChunk.lights_fragment_end.replace('RE_IndirectDiffuse( irradiance', '\n#ifdef INTERIOR\n#define SKYSAT .18\nradiance = mix( vec3( dot( radiance, vec3( .30, .50, .20 ) ) ), radiance, .4 );\n#else\n#define SKYSAT .52\n#endif\niblIrradiance = mix( vec3( dot( iblIrradiance, vec3( .30, .50, .20 ) ) ), iblIrradiance, SKYSAT );\n\tRE_IndirectDiffuse( irradiance');
