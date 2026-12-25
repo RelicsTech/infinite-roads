@@ -22,7 +22,11 @@ npm run build
 
 The result in `dist/` is a plain static site that works from any folder or host.
 
-You need a desktop browser with WebGL 2 (Chrome, Edge, Firefox, Safari 15+) and ideally a dedicated graphics card. If it runs slowly, choose a lower preset in Settings, Graphics; "Adaptive resolution" is on by default.
+You need a desktop browser with WebGL 2 (Chrome, Edge, Firefox, Safari 15+) and ideally a dedicated graphics card. The game starts on the Very low preset, which has a crisp, slightly retro look; raise it in Settings, Graphics if your card has room. "Adaptive resolution" is on by default and lowers the render scale when the frame rate drops.
+
+## Hosting
+
+Every push to the default branch builds the game and deploys it to GitHub Pages (`.github/workflows/pages.yml`). In the repository's Settings, Pages, the source must be "GitHub Actions" and the custom domain `infiniteroads.relicstech.site`, with a DNS record `CNAME infiniteroads relicstech.github.io`.
 
 ## What is in it
 
