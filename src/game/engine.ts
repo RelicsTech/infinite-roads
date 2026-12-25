@@ -47,5 +47,10 @@ export class Engine {
     U.sden.value = clamp(.10 + W.fog * 34 + W.rain * .35 + W.snow * .45 + W.haze * 60, 0, 1.25) * (this.q.vol > 0 ? this.q.vol : 0); const sp = this.v2.copy(s.sunDir).multiplyScalar(1000).add(c).project(cam); const vis = s.sunDir.y > -.03 && sp.z < 1 && Math.abs(sp.x) < 1.4 && Math.abs(sp.y) < 1.4 ? 1 : 0; U.sunS.value.set(sp.x * .5 + .5, sp.y * .5 + .5, vis * clamp(1.4 - Math.max(Math.abs(sp.x), Math.abs(sp.y)))); const gk = clamp(1 - Math.max(0, W.cloud - .5) * 2) * (1 + W.fog * 40) * 1.2; U.sunC.value.copy(s.sunCol).multiplyScalar(6 * gk); U.hp.value.copy(this.spot.p); U.hd.value.copy(this.spot.d); U.hc.value.copy(this.spot.c);
     p.jitter(cam); r.autoClear = true; r.setRenderTarget(p.hdr); r.setClearColor(0, 1); r.shadowMap.autoUpdate = true; r.render(this.scene, cam); p.finish(cam, this.glass, this.near, this.carDelta, dst); cam.clearViewOffset();
   }
+  /** Renders any other scene (the garage) through the same post chain, without sun or volumetrics. */
+  renderScene(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: { exposure: number; sharp: number; vig: number; tint: number[]; shadow: number[]; sat: number; con: number }, dst: THREE.WebGLRenderTarget | null) {
+    const r = this.r, p = this.pipe, U = p.U; r.info.reset(); U.exp.value = o.exposure; U.tint.value.set(...(o.tint as [number, number, number])); U.shad.value.set(...(o.shadow as [number, number, number])); U.sat.value = o.sat; U.con.value = o.con; U.vig.value = o.vig; U.gr.value = .6; U.sharp.value = this.q.aa === 'taa' ? o.sharp : .1; U.fade.value = this.fade; U.nl.value = 0; U.sden.value = 0; U.sunS.value.z = 0; U.hc.value.setRGB(0, 0, 0); U.focus.value = 7;
+    p.jitter(cam); r.autoClear = true; r.setRenderTarget(p.hdr); r.setClearColor(0, 1); r.render(scene, cam); const I = new THREE.Matrix4(); const g = p.g; p.g = { ...g, mblur: 0, dof: 0 }; p.finish(cam, null, 0, I, dst); p.g = g; cam.clearViewOffset();
+  }
   dampOcc(t: number, dt: number) { this.skyOcc = damp(this.skyOcc, t, 2.5, dt); }
 }

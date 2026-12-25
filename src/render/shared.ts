@@ -76,7 +76,11 @@ if(uLightsOn>.5){
 		for(int k=0;k<8;k++){ float id=texelFetch(uGridTex,ivec2(ic.x*8+k,ic.y),0).r; if(id<0.) break;
 			vec4 la=texelFetch(uLightTex,ivec2(int(id),0),0), lb=texelFetch(uLightTex,ivec2(int(id),1),0), lc=texelFetch(uLightTex,ivec2(int(id),2),0);
 			vec3 L=la.xyz-lwp; float d2=dot(L,L), r2=la.w*la.w; if(d2>r2) continue; float w=1.-d2*d2/(r2*r2); vec3 ln=L/sqrt(d2);
-			float at=w*w/(d2+.6)*smoothstep(lb.w,lb.w+lc.w,dot(-ln,lc.xyz)); if(at<1e-4) continue;
+			float at=w*w/(d2+.6)*smoothstep(lb.w,lb.w+lc.w,dot(-ln,lc.xyz)); 
+#ifdef INTERIOR
+at*=smoothstep(.93,.62,ln.y)*.8;
+#endif
+if(at<1e-4) continue;
 			directLight.color=lb.rgb*at; directLight.direction=mat3(viewMatrix)*ln; directLight.visible=true;
 			RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 		} }
