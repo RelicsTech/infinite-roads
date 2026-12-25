@@ -1,0 +1,25 @@
+{
+  "name": "infinite-roads",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "First-person endless driving simulator for the browser",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "node tools/smoke.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/overpass": "^5.3.1",
+    "@fontsource/overpass-mono": "^5.3.1",
+    "@fontsource/pt-sans-narrow": "^5.3.1",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.170.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  }
+}
