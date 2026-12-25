@@ -65,7 +65,7 @@ export class Sky {
     if (this.lutSun.distanceTo(this.sunDir) > .0015) { this.lutSun.copy(this.sunDir); this.lutM.uniforms.ts.value.set(...MS(s)); pass(this.r, this.lutM, this.lut); this.r.setRenderTarget(null); }
     const tr = sunTrans(s), up = smooth(-.6, 1.2, el); this.sunCol.setRGB(tr[0], tr[1], tr[2]).multiplyScalar(up); const gr = smooth(.55, 1, W.cloud); const day = 1 - this.night;
     const f = this.sunDir.clone().setY(0).normalize(); const A = atmCPU([f.x * .9995, .03, f.z * .9995], s), B = atmCPU([-f.x * .9995, .03, -f.z * .9995], s), Z = atmCPU([.3, .9539, 0], s), C = atmCPU([-f.z * .9, .43, f.x * .9], s);
-    const nz: V3 = [.0011, .0019, .0042], gl = b.skyGlow * this.night * (1 + gr * 2.5); u.uZen.value.setRGB(nz[0], nz[1], nz[2]).multiplyScalar(this.night); u.uGlow.value.setRGB(.030 * gl, .018 * gl, .0085 * gl); const G0 = u.uGlow.value;
+    const nz: V3 = [.0011, .0019, .0042], gl = b.skyGlow * this.night * (1 + gr * 2.5); u.uZen.value.setRGB(nz[0], nz[1], nz[2]).multiplyScalar(this.night); u.uGlow.value.setRGB(.0040 * gl, .0026 * gl, .00145 * gl); const G0 = u.uGlow.value;
     this.amb.setRGB(...[0, 1, 2].map(i => Z[i] * .45 + C[i] * .4 + (A[i] + B[i]) * .075 + nz[i] * this.night) as V3); const dk = lerp(1, lerp(1, .42, W.dark), gr); const al = (this.amb.r + this.amb.g + this.amb.b) / 3 * 1.5;
     u.uSunC.value.copy(this.sunCol).multiplyScalar(6); u.uCov.value = W.cloud; u.uDark.value = W.dark; u.uGrey.value = gr; const co = u.uCOff.value; co.x += dt * .0006 * W.wind; co.y += dt * .0003 * W.wind; u.uStar.value = this.night * (1 - gr); G.uCloudOff.value.copy(co); G.uCloudCov.value = W.cloud; G.uCloudSh.value = smooth(.2, .45, W.cloud) * (1 - gr) * .82 * day;
     // --- key light: sun, handing over to the moon
@@ -76,7 +76,7 @@ export class Sky {
     // --- shared weather state
     G.uWet.value = this.wet * (b.winter ? .3 : 1); G.uPuddle.value = smooth(.35, 1, this.wet) * (b.winter ? .15 : 1); G.uSnow.value = this.snowAcc; G.uSnowRoad.value = this.cover; G.uRain.value = W.rain; G.uNight.value = smooth(2, -5, el) * .999 + (1 - smooth(2, -5, el)) * (gr * W.dark > .5 ? .35 : 0) * day; const h = this.time; G.uLit.value = G.uNight.value * (h > 16 || h < 1 ? .56 : h < 5.5 ? .1 : .38) + (1 - G.uNight.value) * .035; G.uShop.value = h > 7 && h < 23 ? 1 : 0; const wa = 2.1; G.uWind.value.set(Math.cos(wa), Math.sin(wa)).multiplyScalar(W.wind);
     // --- eye adaptation from the scene's own key luminance
-    const key = (this.lightCol.r + this.lightCol.g + this.lightCol.b) / 3 * Math.max(.12, this.lightDir.y) * .30 + al * .62 * dk; this.exposure = damp(this.exposure || 1, 1.12 / Math.pow(Math.max(key * lerp(.35, 1, this.skyOcc), .0105), .80), dt > 1 ? 99 : 1.6, dt);
+    const key = (this.lightCol.r + this.lightCol.g + this.lightCol.b) / 3 * Math.max(.12, this.lightDir.y) * .30 + al * .62 * dk; this.exposure = damp(this.exposure || 1, 1.12 / Math.pow(Math.max(key * lerp(.35, 1, this.skyOcc), lerp(.0105, .052, this.artificial)), .80), dt > 1 ? 99 : 1.6, dt);
     // --- lightning
     this.flash = Math.max(0, this.flash - dt * 5.5); if (W.storm > .5) { this.nextBolt -= dt; if (this.nextBolt < 0) { this.nextBolt = this.rng.range(5, 17); u.uBolt.value = Math.atan2(cam.x * 0 + this.rng.range(-1, 1), 1) + this.rng.range(-.6, .6) - this.heading * -1; for (const t of [0, .09, .2]) if (t === 0 || this.rng.chance(.6)) this.pend.push({ t, k: this.rng.range(.5, 1.1) }); const d = this.rng.range(.3, 4); this.onThunder(d, d * 2.9); } } this.pend = this.pend.filter(p => (p.t -= dt) > 0 || (this.flash = p.k, false)); u.uFlash.value = this.flash;
     // --- image-based lighting, re-integrated only when the light has moved
@@ -84,7 +84,7 @@ export class Sky {
     const kk = `${el.toFixed(el < 8 ? 1 : 0)}|${W.cloud.toFixed(1)}|${W.dark.toFixed(1)}|${this.snowAcc.toFixed(1)}|${this.envSize}`; if (kk !== this.envKey && real - this.lastEnv > this.envEvery) { this.envKey = kk; this.lastEnv = real; const o = this.envRT; const fl = u.uFlash.value; u.uFlash.value = 0; const sm = this.r.shadowMap.autoUpdate; this.r.shadowMap.autoUpdate = false; this.envRT = this.pm.fromScene(this.envScene, 0, .1, 100); this.r.shadowMap.autoUpdate = sm; u.uFlash.value = fl; this.scene.environment = this.envRT.texture; o?.dispose(); }
     this.scene.environmentIntensity = 1 + this.flash * 6;
   }
-  heading = 0;
+  heading = 0; /** 0..1: how much of the view is lit by lamps rather than sky; stops the eye from over-adapting at night. */ artificial = 0;
 }
 /** World-space light grid: hundreds of lamps in the world, at most eight evaluated per pixel. */
 export class LightGrid {
