@@ -80,7 +80,7 @@ else if(kd==24&&lay!=31){ U_e=vC*uDash; }
 #ifdef CAR
 else if(kd==13){ alb=vC; U_r=.42; U_cc=1.; U_m=.25; }
 else if(kd==14){ alb=vC*.5; U_e=vC*(CARL.y+CARL.x*.18); U_r=.12; U_cc=1.; }
-else if(kd==15){ float hb=CARL.x; U_e=vC*hb*14.; alb=vec3(.75); U_m=.6; U_r=.15; U_cc=1.; }
+else if(kd==15){ float hb=CARL.x; U_e=vC*hb*14.; alb=mix(vec3(.75),vec3(.16,.17,.19),vM.z); U_m=mix(.6,.92,vM.z); U_r=mix(.15,.07,vM.z); U_cc=1.; }
 else if(kd==16||kd==17){ float on=kd==16?CARL.z:CARL.w; U_e=vec3(1.,.32,.02)*on*9.; alb=vC*.6; U_r=.15; U_cc=1.; }
 else if(kd==18){ U_e=vec3(1.)*LAMP_REV*5.; alb=vec3(.7); U_r=.15; U_cc=1.; }
 #endif
@@ -103,7 +103,7 @@ const UB: any = {
 };
 export class Materials {
   uber: THREE.Material; car: THREE.Material; hero: THREE.Material; interior: THREE.Material; ped: THREE.Material; road: THREE.Material; terrain: THREE.Material; foliage: THREE.Material; bark: THREE.Material; grass: THREE.Material; decal: THREE.Material; carDepth: THREE.Material; pedDepth: THREE.Material; folDepth: THREE.Material; impostor: THREE.Material; impDepth: THREE.Material; track: THREE.Material;
-  heroLamp = { value: new THREE.Vector4() }; heroRev = { value: 0 }; dash = { value: 1 };
+  heroLamp = { value: new THREE.Vector4(0, 0, 0, 0) }; heroRev = { value: 0 }; dash = { value: 1 };
   terr = { uLay: { value: new THREE.Vector4(11, 12, 13, 14) }, uGrassA: { value: new THREE.Color() }, uGrassB: { value: new THREE.Color() }, uCrop: { value: new THREE.Color() }, uCropLay: { value: 18 }, uSnowLine: { value: 1e5 } };
   fol = { uLeaf: { value: null as THREE.Texture }, uImp: { value: null as THREE.Texture }, uImpN: { value: null as THREE.Texture } };
   dec = { value: null as THREE.Texture }; roadTex = { uRC: { value: null as THREE.Texture }, uRN: { value: null as THREE.Texture } };
