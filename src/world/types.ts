@@ -2,7 +2,7 @@ import type { Rng } from '../core/util';
 import type { World } from './world';
 import type { ChunkCtx } from './chunk';
 export interface RoadSpec {
-  hw: number; lanes: number; style: number; surf: number; cen: number; edg: number; curb: boolean; walk: number; shoulder: number; limit: number; bank?: number; walkL?: number; median?: number;
+  hw: number; lanes: number; style: number; surf: number; cen: number; edg: number; curb: boolean; walk: number; shoulder: number; limit: number; bank?: number; walkL?: number; median?: number; /** Width of the kerbside strip taken by parked cars, inside hw. */ park?: number;
 }
 export interface TurnSpec { r: [number, number]; ang: [number, number]; straight: [number, number]; max: number }
 export interface SectionType {

@@ -58,7 +58,7 @@ export class Skin {
   at(t: number, y: number, off = 0, side = 0): V3 { const p = this.plan(t), s = clamp((y - this.y0) / (this.ys(p.z) - this.y0)), k = smooth(.80, .30, Math.abs(p.nz)); let d = off - this.ins(s, p.nz); if (k > 0) d += k * this.relief(p.z, y, side); return [p.x + p.nx * d, y, p.z + p.nz * d]; }
   /** Outward normal at (t, y). side = 1 / -1 looks only above / below, so creases stay sharp. */
   nrm(t: number, y: number, side = 0): V3 {
-    const e = .004, z = this.plan(t).z, top = this.ys(z), a = this.at(t + e, y, 0, side), b = this.at(t - e, y, 0, side); const y1 = side < 0 ? y : Math.min(top, y + e), y2 = side > 0 && y1 > y ? y : y - e; const c = this.at(t, y1, 0, side), d = this.at(t, y2, 0, side);
+    const e = .004, z = this.plan(t).z, top = this.ys(z), t1 = Math.min(t + e, this.P), a = this.at(t1, y, 0, side), b = this.at(t1 - e * 2, y, 0, side); const y1 = side < 0 ? y : Math.min(top, y + e), y2 = side > 0 && y1 > y ? y : Math.min(y, y1) - e; const c = this.at(t, y1, 0, side), d = this.at(t, y2, 0, side);
     const u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [c[0] - d[0], c[1] - d[1], c[2] - d[2]]; const n: V3 = [u[2] * v[1] - u[1] * v[2], u[0] * v[2] - u[2] * v[0], u[1] * v[0] - u[0] * v[1]]; const p = this.plan(t), l = (Math.hypot(...n) || 1) * (n[0] * p.nx + n[2] * p.nz < 0 ? -1 : 1); return [n[0] / l, n[1] / l, n[2] / l];
   }
   sh(t: number): V3 { return this.at(t, this.ys(this.plan(t).z)); }

@@ -58,6 +58,10 @@ export class Road {
   }
   /** Fast tracking from a known distance (vehicles). */
   track(x: number, z: number, s: number) { let n = clamp(Math.round(s / DS) - this.base, 0, this.x.length - 1); const D = (i: number) => (this.x[i] - x) ** 2 + (this.z[i] - z) ** 2; let d = D(n); for (let g = 0; g < 400; g++) { if (n + 1 < this.x.length && D(n + 1) < d) d = D(++n); else if (n > 0 && D(n - 1) < d) d = D(--n); else break; } return this.refine(x, z, n); }
+  /** Running lanes on one side of the centre line: how many and how wide, leaving out any kerbside parking. */
+  lanes(s: number) { const sp = this.spec(s), hw = Math.max(2.4, this.at(this.hw, s) - (sp.park || 0)), n = Math.max(1, Math.floor(sp.lanes + .01)); return { n, lw: hw / n, sp, hw }; }
+  /** Middle of a lane, moving in early where the street ahead is narrower. */
+  laneLat(s: number, dir: number, lane: number) { let m = 1e9; for (const a of [0, 26, 52]) { const q = this.lanes(Math.max(0, s + dir * a)); m = Math.min(m, (Math.min(lane, q.n - 1) + .5) * q.lw * (q.n === 1 && q.lw < 2.6 ? 1.12 : 1)); } return dir * m; }
   spec(s: number) { return this.plan(Math.max(0, Math.floor(s / CLEN))).sec.road; }
   seedAt(i: number) { return hash(this.seed, i, 3) * 1e9; }
 }
