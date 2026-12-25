@@ -29,7 +29,7 @@ export class ChunkCtx {
   claim(x: number, z: number, hx: number, hz: number, ry: number, clear = 2, dry = false) {
     const R = Math.hypot(hx, hz), c = this.w.H.cand(x, z); const cs = Math.cos(ry), sn = Math.sin(ry);
     for (const q of c) { const n = q - this.road.base; if (n < 0) continue; const dx = this.road.x[n] - x, dz = this.road.z[n] - z; const lx = Math.max(0, Math.abs(dx * cs - dz * sn) - hx), lz = Math.max(0, Math.abs(dx * sn + dz * cs) - hz); if (Math.hypot(lx, lz) < this.road.hw[n] + clear + 1.2) return false; if (this.road.brg[n] > 0 && Math.hypot(dx, dz) < 90) return false; if (this.road.tun[n] > 0 && Math.hypot(dx, dz) < 60) return false; }
-    return this.w.occupy(this.c.i, x, z, R * .82, dry);
+    return this.w.occupy(this.c.i, x, z, R * .70, dry);
   }
   collide(x: number, z: number, hx: number, hz: number, a: number, t = 'building') { this.c.cols.push({ x, z, r: Math.hypot(hx, hz), hx, hz, a, t }); } post(x: number, z: number, r = .2, t = 'post') { this.c.cols.push({ x, z, r, t }); }
   lamp(x: number, y: number, z: number, r: number, c: [number, number, number], cos = -.2, soft = .5, dir: [number, number, number] = [0, -1, 0], always = false) { this.c.lamps.push({ x, y, z, r, c, cos, soft, dir, always }); }

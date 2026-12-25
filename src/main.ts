@@ -1,1 +1,5 @@
-import { dev } from './dev'; dev();
+import { loadFonts } from './fonts';
+const q = new URLSearchParams(location.search); const cv = document.getElementById('view') as HTMLCanvasElement, ui = document.getElementById('ui');
+const gl = document.createElement('canvas').getContext('webgl2');
+if (!gl) ui.innerHTML = '<div style="position:absolute;inset:0;display:grid;place-content:center;padding:40px;font:18px/1.5 system-ui;color:#efece5;max-width:60ch;margin:auto"><b>Infinite Roads needs WebGL 2.</b> Turn on hardware acceleration in your browser settings, or open the game in a current desktop version of Chrome, Edge, Firefox or Safari.</div>';
+else { gl.getExtension('WEBGL_lose_context')?.loseContext(); const fonts = loadFonts(); if (q.get('dev') === '1') import('./dev').then(async m => { await fonts; m.dev(); }); else import('./game/app').then(async m => { await fonts; const a = new m.App(cv, ui); if (q.has('test')) (window as any).app = a; await a.boot(); (window as any).booted = true; }).catch(e => { console.error(e); ui.insertAdjacentHTML('beforeend', '<div class="dlg"><div><h2>The game could not start</h2><p></p></div></div>'); ui.querySelector('.dlg:last-child p').textContent = String(e?.message || e); }); }

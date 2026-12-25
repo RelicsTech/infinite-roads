@@ -78,7 +78,7 @@ if(uLightsOn>.5){
 			vec3 L=la.xyz-lwp; float d2=dot(L,L), r2=la.w*la.w; if(d2>r2) continue; float w=1.-d2*d2/(r2*r2); vec3 ln=L/sqrt(d2);
 			float at=w*w/(d2+.6)*smoothstep(lb.w,lb.w+lc.w,dot(-ln,lc.xyz)); 
 #ifdef INTERIOR
-at*=smoothstep(.93,.62,ln.y)*.24;
+at*=smoothstep(.93,.62,ln.y)*.6;
 #endif
 if(at<1e-4) continue;
 			directLight.color=lb.rgb*at; directLight.direction=mat3(viewMatrix)*ln; directLight.visible=true;
@@ -150,3 +150,6 @@ export function pass(r: THREE.WebGLRenderer, mat: THREE.Material, rt: THREE.WebG
   fsMesh.material = mat; const ac = r.autoClear, sa = r.shadowMap.autoUpdate, sn = r.shadowMap.needsUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false;
   r.setRenderTarget(rt, layer); r.render(fsScene, fsCam); r.autoClear = ac; r.shadowMap.autoUpdate = sa; r.shadowMap.needsUpdate = sn;
 }
+
+/* Sky fill is mixed towards grey: eyes adapt to blue shade, cameras balance it, and raw skylight turns tarmac navy. */
+THREE.ShaderChunk.lights_fragment_end = THREE.ShaderChunk.lights_fragment_end.replace('RE_IndirectDiffuse( irradiance', 'iblIrradiance = mix( vec3( dot( iblIrradiance, vec3( .30, .50, .20 ) ) ), iblIrradiance, .52 );\n\tRE_IndirectDiffuse( irradiance');

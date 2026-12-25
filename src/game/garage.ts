@@ -6,7 +6,7 @@ import { Rng } from '../core/util';
 import type { Engine } from './engine';
 /** The garage: a real room with its own lights, reflections and shadows, rendered through the same frame graph as the road. */
 export class Garage {
-  scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(34, 1.78, .05, 80); slot = new THREE.Group(); private env: THREE.Texture; yaw = .62; pitch = .10; dist = 7.4; ty = .62; tx = 0; private sy = .62; private sp = .10; private sd = 7.4; auto = true; spot: THREE.SpotLight;
+  scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(38, 1.78, .05, 80); slot = new THREE.Group(); private env: THREE.Texture; yaw = .62; pitch = .10; dist = 7.4; ty = .62; tx = 0; private sy = .62; private sp = .10; private sd = 7.4; auto = true; spot: THREE.SpotLight;
   constructor(public e: Engine) {
     const s = this.scene, m = e.mats; s.fog = new THREE.FogExp2(0, .0001); s.add(this.slot); const g = new Geo(), W = 15, D = 13, H = 4.1; const wall: Mat = { l: L.plaster, c: [.50, .505, .52] }, P = (c: Tint): Mat => ({ l: L.paint, c }), DK = P([.035, .036, .04]), R = new Rng(5);
     const panel = (z: number, ry: number, w: number) => { g.push().ry(ry).tr(0, 0, z); const n = Math.round(w / 2.4); for (let i = 0; i < n; i++) { const x = -w / 2 + (i + .5) * w / n; g.box(x, 0, 0, w / n - .02, H, .12, wall, 'yYz'); for (const [a, b] of [[-.8, .9], [.8, .9], [-.8, 2.9], [.8, 2.9]]) g.push().tr(x + a, b, .058).rx(Math.PI / 2).lathe([[.022, .0], [.018, -.012], [.0005, -.012]], 10, P([.05, .05, .05])).pop(); } g.box(0, 0, .03, w, .14, .14, DK); g.pop(); };
@@ -29,7 +29,7 @@ export class Garage {
     const pm = new THREE.PMREMGenerator(e.r); this.env = pm.fromScene(es, 0, .1, 40).texture; s.environment = this.env; s.environmentIntensity = .85; es.traverse((o: any) => { o.geometry?.dispose(); });
   }
   orbit(dx: number, dy: number) { this.auto = false; this.yaw -= dx; this.pitch = Math.min(.55, Math.max(.015, this.pitch + dy)); }
-  zoom(k: number) { this.dist = Math.min(9.0, Math.max(4.2, this.dist * k)); }
+  zoom(k: number) { this.dist = Math.min(10.5, Math.max(4.2, this.dist * k)); }
   private uni: Record<string, any> = {};
   render(dt: number, dst: THREE.WebGLRenderTarget | null = null) {
     const e = this.e, c = this.cam; if (this.auto) this.yaw += dt * .045; const k = 1 - Math.exp(-dt * 6); this.sy += (this.yaw - this.sy) * k; this.sp += (this.pitch - this.sp) * k; this.sd += (this.dist - this.sd) * k; const cp = Math.cos(this.sp); let x = Math.sin(this.sy) * cp * this.sd, z = -Math.cos(this.sy) * cp * this.sd; x = Math.max(-7.0, Math.min(7.0, x)); z = Math.max(-5.9, Math.min(5.9, z)); c.position.set(x, this.ty + Math.sin(this.sp) * this.sd + .12, z); c.aspect = e.W / e.H; c.lookAt(0, this.ty, 0); if (this.tx) c.translateX(this.tx); c.updateMatrixWorld(true);

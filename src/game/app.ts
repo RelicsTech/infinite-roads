@@ -1,0 +1,100 @@
+import '../ui/style.css';
+import { clamp, fmtDist, nextFrame } from '../core/util';
+import { Audio } from '../audio/audio';
+import { G } from '../render/shared';
+import { Hud } from '../ui/hud';
+import { UI, clock } from '../ui/ui';
+import { CarModel } from '../vehicle/model';
+import { CARS, car } from '../vehicle/specs';
+import { plate } from '../world/traffic';
+import { biome } from '../world/biomes';
+import { Rng } from '../core/util';
+import { Drive } from './drive';
+import { Engine, Quality } from './engine';
+import { Garage } from './garage';
+import { Controls } from './input';
+import { Progress } from './progress';
+import { Settings, Store } from './save';
+type Mode = 'load' | 'title' | 'garage' | 'drive';
+/** The shell: owns the loop, moves between title, garage, loading and driving, and connects settings, sound, saves and display to the simulation. */
+export class App {
+  store = new Store(); audio = new Audio(); prog = new Progress(this.store); e: Engine; d: Drive; g: Garage; ui: UI; hud: Hud; keys: Controls; mode: Mode = 'load'; driving = false; paused = false; hornUI = false; fpsText = ''; frames = 0; private gm: CarModel | null = null; private gmKey = ''; private last = 0; private ft: number[] = []; private dbgT = 0; private adT = 0; private saveT = 0; private nextDue = 0; private busy = false; private mc = new MessageChannel(); private away = false; private revving = 0; private lx = 0; private ly = 0; private drag = false; private cutT = 0; errors = 0;
+  constructor(public cv: HTMLCanvasElement, root: HTMLElement) { this.ui = new UI(this, root); this.hud = new Hud(this, root); root.insertBefore(this.hud.el, root.firstChild); this.keys = new Controls(cv); this.keys.onKey = (c, e) => this.key(c, e); this.mc.port1.onmessage = () => this.tick(performance.now()); }
+  get set() { return this.store.data.settings; }
+  // ---------------------------------------------------------------- start-up
+  async boot() {
+    const s = this.store.data, ss = s.session, m = ss?.map || s.pick.map, b = biome(m), wx = b.defaultWeather, t = b.defaultTime; const c = ss?.car || s.pick.car; this.ui.loading(m, c, wx, t); await this.ui.fade(false); await document.fonts?.ready; const G0 = this.gfx();
+    const dr = setInterval(() => this.ui.drift(), 50); this.e = new Engine(this.cv); this.size(); await this.e.init(G0, (f, x) => this.ui.progress(f * .45, x)); this.d = new Drive(this.e); this.d.on = (k, a, q) => this.event(k, a, q); this.g = new Garage(this.e); this.applyLive(); this.listen(); await this.stage(m, c, s.pick.col[c] || 0, ss?.seed || 7, 1, wx, t, 400, .45); clearInterval(dr); this.last = performance.now(); this.attract(); await this.ui.fade(true); this.mode = 'title'; this.ui.show('title', false); this.schedule(); await nextFrame(); this.ui.fade(false);
+  }
+  private gfx(): Quality { const s = this.set; return { ...s.gfx, fov: s.drive.fov }; }
+  private listen() {
+    addEventListener('resize', () => this.size()); const wake = () => this.audio.start(); addEventListener('pointerdown', wake); addEventListener('keydown', wake); const away = (v: boolean) => { this.away = v; this.audio.muted = v && this.set.audio.muteAway; this.audio.levels(this.set.audio); if (v && this.mode === 'drive' && !this.paused) this.pause(); }; addEventListener('blur', () => away(true)); addEventListener('focus', () => away(false)); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.keep(); away(true); } else away(false); }); addEventListener('pagehide', () => this.keep()); this.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.keep(); this.ui.confirm('The graphics card stopped responding', 'Your drive is saved. Reload to pick it up where you left off, perhaps on a lower preset.', 'Reload', () => location.reload()); });
+    this.cv.addEventListener('pointerdown', e => { this.drag = true; this.lx = e.clientX; this.ly = e.clientY; }); addEventListener('pointerup', () => this.drag = false); addEventListener('pointermove', e => { if (this.drag && this.mode === 'garage') { this.g.orbit((e.clientX - this.lx) * .006, (e.clientY - this.ly) * .004); } this.lx = e.clientX; this.ly = e.clientY; }); addEventListener('wheel', e => { if (this.mode === 'garage' && !(e.target as HTMLElement).closest('.cars')) this.g.zoom(1 + Math.sign(e.deltaY) * .06); }, { passive: true });
+  }
+  size() { if (!this.e) return; const r = this.set.res, dpr = Math.min(2, devicePixelRatio || 1), a = innerWidth / Math.max(1, innerHeight); const H = r === 'native' ? innerHeight * dpr : +r; this.e.resize(Math.round(H * a), Math.round(H)); if (this.d) { this.d.opt.fov = this.set.drive.fov; } }
+  /** Loads a map, furnishes it and puts the car on the road. Progress is the real fraction of work done. */
+  private async stage(map: string, carId: string, col: number, seed: number, density: number, wx: string, t: number, s: number, f0 = 0) {
+    const e = this.e, d = this.d; if (d.active) d.end(); this.gmKey = ''; e.sky.wx.rain = 0; await e.load(map, seed + biome(map).seed * 1000, density, { weather: wx, time: t }, (f, x) => this.ui.progress(f0 + (1 - f0) * f * .55, x)); d.seed = seed; d.map = map; this.ui.progress(f0 + (1 - f0) * .16, 'Building the car'); await nextFrame(); d.setCar(car(carId), col); await e.furnish(s, (f, x) => this.ui.progress(f0 + (1 - f0) * (.17 + f * .78), x)); d.opt.mph = this.set.drive.mph; d.place = ''; d.begin(s); this.ui.progress(f0 + (1 - f0) * .96, 'Settling the light'); await nextFrame();
+    // draw a few frames behind the loading screen so shaders are compiled and exposure has settled before the reveal
+    for (let i = 0; i < 6; i++) { e.update(i < 4 ? .8 : .016); d.present(.016, 12); d.mirrors(); e.render(); if (i === 2) this.ui.progress(f0 + (1 - f0) * .985, 'Compiling shaders'); await nextFrame(); } this.ui.progress(1, 'Ready');
+  }
+  private attract() { const d = this.d; d.show = true; d.autopilot = true; d.sw.ign = true; d.sw.park = false; d.sw.low = G.uNight.value > .25 || this.e.sky.wx.fog > .004 || this.e.world.biome.winter; d.sw.high = false; d.v.running = true; d.v.auto = true; d.v.sel = 'D'; d.v.gear = 1; d.v.temp = 88; d.cut(); this.hud.clear(); }
+  // ---------------------------------------------------------------- transitions
+  async newDrive() { const p = this.store.data.pick; this.audio.ui('go'); if (!this.prog.unlocked(p.car)) return; this.keep(); await this.enter(p.map, p.car, p.col[p.car] || 0, p.seed, p.density, p.weather || biome(p.map).defaultWeather, p.time < 0 ? biome(p.map).defaultTime : p.time, 400); this.prog.begin(); this.d.opt.dynWeather = p.dyn; this.save(); }
+  async resumeSession() { const s = this.store.data.session; if (!s) return; const id = this.prog.unlocked(s.car) ? s.car : CARS[0].id; this.audio.ui('go'); await this.enter(s.map, id, s.col, s.seed, this.store.data.pick.density, s.weather, s.time, s.s); this.prog.begin(s.score); this.prog.trip = s.trip; this.d.trip = s.trip; this.d.v.fuel = Math.max(.08, s.fuel); this.d.opt.dynWeather = this.store.data.pick.dyn; }
+  private async enter(map: string, c: string, col: number, seed: number, den: number, wx: string, t: number, s: number) {
+    if (this.busy) return; this.busy = true; await this.ui.fade(true); this.mode = 'load'; this.driving = false; this.ui.loading(map, c, wx, t); await this.ui.fade(false); const dr = setInterval(() => this.ui.drift(), 50); try { await this.stage(map, c, col, seed, den, wx, t, s); } finally { clearInterval(dr); } const d = this.d; d.show = false; d.autopilot = false; d.cams = 0; this.applyLive(); d.v.auto = this.set.drive.startAuto; d.v.gear = d.v.auto ? 0 : 1; await new Promise(r => setTimeout(r, 350)); await this.ui.fade(true); this.audio.setCar(d.spec); this.audio.door(); this.hud.clear(); this.mode = 'drive'; this.driving = true; this.paused = false; this.keys.enabled = true; this.ui.show('', false); this.last = performance.now(); this.busy = false; this.ui.fade(false); if (G.uNight.value > .3 || this.e.sky.wx.fog > .006) d.sw.low = true; setTimeout(() => { if (this.mode === 'drive' && !d.v.running && this.set.drive.autoStart) d.toggleEngine(); }, 650);
+  }
+  pause() { if (!this.driving || this.paused) return; this.paused = true; this.keys.enabled = false; this.hud.toggle(false); this.keep(); this.mode = 'drive'; this.ui.show('pause', false); this.audio.ui('back'); }
+  resume() { if (!this.driving) return; this.mode = 'drive'; this.ui.show('', false); this.paused = false; this.keys.enabled = true; this.keys.down.clear(); this.last = performance.now(); }
+  async quit() { this.keep(); this.keys.enabled = false; await this.ui.fade(true); this.driving = false; this.paused = false; this.attract(); this.d.opt.dynWeather = false; this.mode = 'title'; this.ui.show('title', false); this.ui.fade(false); }
+  onScreen(id: string) { if (!this.e?.ready) return; if (id === 'garage') { this.mode = 'garage'; this.g.auto = true; this.showCar(); } else if (this.mode === 'garage') { this.mode = this.driving ? 'drive' : 'title'; this.e.pipe.resetH = true; if (!this.driving) this.d.cut(); } }
+  showCar(paint = false) {
+    const id = this.store.data.pick.car, col = this.store.data.pick.col[id] || 0, c = car(id); if (this.gmKey !== id) { this.gm?.dispose(); this.gm?.root.removeFromParent(); const uv = plate(this.e.atlas, 'eu', 'g' + id, new Rng(3, id.length)); this.gm = new CarModel(c, this.e.mats, uv); this.gm.steer = .34; this.gm.pose(); this.g.slot.clear(); this.g.slot.add(this.gm.root); this.gmKey = id; this.g.dist = c.body.L * 1.05 + 4.4; this.g.ty = c.body.H * .44; } void paint; this.gm.setPaint((c.colors[col] || c.colors[0])[1]); this.audio.setCar(c); if (this.audio.ready && !paint) this.audio.door(); }
+  rev() { this.audio.start(); this.audio.setCar(car(this.store.data.pick.car)); this.revving = 3.4; }
+  /** Changes car mid-drive; it appears where the old one stood. */
+  swapCar() { const d = this.d, p = this.store.data.pick, s = d.s, dir = d.dir, low = d.sw.low, f = d.v.fuel, tr = d.trip; d.car.root.removeFromParent(); d.setCar(car(p.car), p.col[p.car] || 0); this.e.scene.add(d.car.root); d.spawn(s, dir); d.v.auto = this.set.drive.startAuto; d.v.sel = 'P'; d.v.gear = d.v.auto ? 0 : 1; d.v.fuel = f; d.v.temp = this.e.world.biome.winter ? 20 : 40; d.trip = tr; Object.assign(d.sw, { park: true, ign: false, low, left: false, right: false }); d.applyQuality(); this.audio.setCar(d.spec); this.audio.door(); this.resume(); if (this.set.drive.autoStart) setTimeout(() => { if (!d.v.running) d.toggleEngine(); }, 500); this.save(); }
+  // ---------------------------------------------------------------- settings
+  /** Settings with no rebuild cost: safe to call at any time. */
+  applyLive() { const s = this.set, d = this.d, dyn = d.opt.dynWeather; Object.assign(d.opt, s.drive); d.opt.dynWeather = s.drive.dynWeather && (this.driving ? dyn || this.store.data.pick.dyn : false); if (this.mode === 'title') d.opt.fov = s.drive.fov; this.keys.sens = s.drive.lookSens; this.keys.invert = s.drive.invertY; this.audio.levels(s.audio); document.documentElement.style.setProperty('--hud', String(s.hud.scale)); d.applyQuality(); this.dbgT = 0; }
+  async applySettings(n: Settings) {
+    const o = this.set, a = o.gfx, b = n.gfx; this.store.data.settings = structuredClone(n); if (!this.e?.ready) return; const heavy = a.tex !== b.tex || a.roadTex !== b.roadTex || a.leaf !== b.leaf, world = a.veg !== b.veg || a.grass !== b.grass || a.detail !== b.detail; this.e.scaleDyn = 1; if (heavy || world) await this.ui.fade(true); await this.e.apply(this.gfx()); this.size(); this.applyLive(); if (world && this.d.active) { this.e.world.replant(); await this.e.furnish(this.d.s, () => { }); } if (heavy || world) { this.last = performance.now(); this.ui.fade(false); }
+  }
+  fullscreen(v: boolean) { if (v) document.documentElement.requestFullscreen?.().catch(() => { this.ui.confirm('Fullscreen is not available here', 'The page hosting the game does not allow it. Your browser’s own fullscreen command (usually F11) still works.', 'All right', () => { }); }); else if (document.fullscreenElement) document.exitFullscreen(); }
+  gpuName() { return (this.e?.gpu || 'Unknown').replace(/^ANGLE \((.*)\)$/, '$1').replace(/Direct3D.*$/, '').replace(/, *$/, ''); }
+  // ---------------------------------------------------------------- saving
+  dist(m: number) { const mph = this.set.drive.mph === 'mph' || (this.set.drive.mph === 'auto' && this.driving && !!this.e.world.biome.mph); return fmtDist(m, mph); }
+  speed(k: number) { return this.set.drive.mph === 'mph' ? `${Math.round(k * .6214)} mph` : `${Math.round(k)} km/h`; }
+  private keep() { if (this.driving && this.d?.active) { const d = this.d, e = this.e; const b = e.world.road.base * 2; void b; this.store.data.session = { map: d.map, seed: d.seed, s: Math.round(d.s), car: d.spec.id, col: this.store.data.pick.col[d.spec.id] || 0, weather: e.sky.target.name, time: e.sky.time, trip: d.trip, score: Math.round(this.prog.score), fuel: d.v.fuel, at: Date.now() }; } this.store.save(); }
+  save() { this.keep(); }
+  resetProgress() { this.store.resetProgress(); this.prog.roll(); if (this.driving) this.prog.begin(); }
+  // ---------------------------------------------------------------- input
+  key(c: string, e: KeyboardEvent | null): boolean { if (this.mode === 'load' || this.busy) return false; if (this.ui.cur) return this.ui.key(c, e); return this.mode === 'drive' ? this.command(c) : false; }
+  command(c: string): boolean {
+    const d = this.d, s = d.sw, A = this.audio, v = d.v, ck = () => d.on('click'); switch (c) {
+      case 'Escape': this.pause(); break; case 'KeyL': s.low = !s.low; if (!s.low) s.high = false; ck(); break; case 'KeyK': s.high = !s.high; if (s.high) s.low = true; ck(); break; case 'KeyZ': d.signalTo('left'); break; case 'KeyX': d.signalTo('right'); break; case 'KeyH': s.haz = !s.haz; d.blink = 0; ck(); break; case 'KeyV': s.wiper = (s.wiper + 1) % 4; ck(); this.hud.hint('wp', 'Wipers: ' + ['off', 'intermittent', 'slow', 'fast'][s.wiper], 1.4); break; case 'KeyI': d.toggleEngine(); break; case 'KeyU': d.toggleIgn(); break; case 'KeyO': s.dome = !s.dome; ck(); break; case 'KeyP': s.park = !s.park; ck(); break; case 'ShiftLeft': case 'ShiftRight': d.toggleMode(); this.hud.hint('gb', v.auto ? 'Automatic gearbox' : 'Manual gearbox: <kbd>E</kbd> up, <kbd>Q</kbd> down', 2.4); break; case 'KeyE': d.gear(1); break; case 'KeyQ': d.gear(-1); break; case 'KeyC': d.cams = (d.cams + 1) % 3; this.e.pipe.resetH = true; break; case 'KeyR': d.recover(); break;
+      case 'KeyY': d.autopilot = !d.autopilot; if (d.autopilot) { if (!v.running) d.toggleEngine(); v.auto = true; } this.hud.hint('ap', d.autopilot ? 'Passenger mode. Sit back; <kbd>Y</kbd> takes the wheel again. No points while you are not driving' : 'You have the wheel', 3); break; case 'KeyJ': this.hud.hidden = !this.hud.hidden; break; case 'Tab': this.hud.toggle(); break; case 'KeyM': this.tune(); break; case 'BracketLeft': s.dash = clamp(s.dash - .1); break; case 'BracketRight': s.dash = clamp(s.dash + .1); break; default: return ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyB'].includes(c); } void A; return true;
+  }
+  private tune() { const r = this.audio.radio; if (!r) return; r.tune(r.on ? (r.i + 2) % r.names.length : 1); this.d.radio = r.label; this.audio.click(); this.hud.hint('rd', r.on ? `${r.label}, ${r.tag}` : 'Radio off', 2.2); }
+  // ---------------------------------------------------------------- what the drive reports
+  private event(k: string, a?: any, b?: any) {
+    const A = this.audio, on = this.mode === 'drive' && !this.d.show; if (!on) return; const W = this.e.world; this.prog.event(k, this.d, a, b);
+    switch (k) { case 'relay': A.relay(a); break; case 'click': A.click(); break; case 'shift': A.shift(); break; case 'wiper': A.wiper(a, b, G.uRain.value); break; case 'crash': A.crash(a, b); break; case 'scrape': A.thud(18); break; case 'kerb': case 'pothole': A.thud(a); break; case 'plough': A.thud(24); break; case 'honk': A.honk(a.x - W.ox, a.y + .8, a.z - W.oz, a.model === 'truck' || a.model === 'bus'); break; case 'thunder': A.thunder(a, b); break; case 'stall': this.hud.hint('st', 'The engine has stalled. <kbd>I</kbd> to restart', 4); break; case 'recover': if (!a) A.click(); break; case 'weather': this.hud.note({ kind: 'info', text: a, sub: 'The weather is changing' }); break; }
+  }
+  // ---------------------------------------------------------------- loop
+  private schedule() { const q = this.set.gfx; if (!q.vsync && !document.hidden) { requestAnimationFrame(() => { }); this.mc.port2.postMessage(0); } else requestAnimationFrame(t => this.tick(t)); }
+  private tick(_: number) {
+    const now = performance.now(), lim = this.set.gfx.fps; if (lim > 0 && now < this.nextDue - 1.2) { this.schedule(); return; } if (lim > 0) this.nextDue = Math.max(now - 1000 / lim, this.nextDue) + 1000 / lim; const raw = (now - this.last) / 1000; this.last = now; const dt = Math.min(.05, Math.max(.0005, raw)); try { this.frame(dt, raw); this.errors = 0; } catch (err) { console.error(err); if (++this.errors > 30) { this.ui.confirm('Something went wrong', 'The game hit an error it could not recover from. Your drive is saved.', 'Reload', () => location.reload()); return; } } this.schedule();
+  }
+  frame(dt: number, raw = dt) {
+    const e = this.e, d = this.d; this.frames++; this.meter(raw); if (this.mode === 'load') return; this.keys.read(d, dt); if (this.hornUI) d.in.horn = true; const run = this.mode === 'title' && this.ui.cur !== 'load' || this.mode === 'drive' && !this.paused; const full = ['settings', 'stats', 'credits', 'maps'].includes(this.ui.cur);
+    if (this.mode === 'garage') { this.g.tx = 0; this.g.render(dt); } else if (run && !(full && this.frames % 3)) { const k = full ? 3 : 1, h = Math.min(.05, dt * k); e.update(h); d.step(h); if (this.driving) { this.prog.update(h, d); d.score = this.prog.score; if (this.keys.down.has('KeyF') && d.refuel(h)) this.hud.hint('rf', `Refuelling, ${Math.round(d.v.fuel * 100)}%`, .4); } d.present(h, this.driving ? 3.2 : 5); d.mirrors(); e.render(); if (this.mode === 'title' && (this.cutT -= dt) < 0) { this.cutT = 1; this.ui.nowPlate(); } } else if (this.paused && this.frames % 12 === 0) { e.render(); }
+    this.hud.update(dt, this.mode === 'drive' && !this.paused); this.sound(dt); if (this.driving && !this.paused && (this.saveT -= dt) < 0) { this.saveT = 8; this.keep(); }
+  }
+  private sound(dt: number) { const A = this.audio; if (!A.ready) return; if (this.revving > 0) { this.revving -= dt; A.demo(this.revving); return; } A.update(dt, this.driving ? this.d : null, this.driving && !this.paused && this.mode === 'drive' ? 1 : 0); }
+  private meter(raw: number) {
+    this.ft.push(raw); if (this.ft.length > 90) this.ft.shift(); this.dbgT -= raw; if (this.dbgT < 0) { this.dbgT = .5; const n = this.ft.length, avg = this.ft.reduce((a, b) => a + b, 0) / n, w = [...this.ft].sort((a, b) => b - a)[Math.floor(n * .02)], S = this.set.hud, i = this.e?.r.info; this.fpsText = (S.fps ? `${Math.round(1 / avg)} fps   ${(avg * 1000).toFixed(1)} ms   slowest ${(w * 1000).toFixed(0)} ms` : '') + (S.gpu && i ? `${S.fps ? '\n' : ''}${this.gpuName()}\n${this.e.W} × ${this.e.H} at ${Math.round(this.set.gfx.scale * this.e.scaleDyn * 100)}%\n${i.render.calls} draws   ${(i.render.triangles / 1e6).toFixed(2)} M triangles   ${i.memory.textures} textures` : ''); }
+    if (this.set.gfx.adaptive && this.mode === 'drive' && !this.paused) { this.adT += raw; if (this.adT > 1.6 && this.ft.length > 20) { this.adT = 0; const f = 1 / (this.ft.slice(-30).reduce((a, b) => a + b, 0) / Math.min(30, this.ft.length)), lim = this.set.gfx.fps || 60, goal = Math.min(55, lim * .92); let k = this.e.scaleDyn; if (f < goal) k = Math.max(.55, k - (f < goal * .75 ? .12 : .06)); else if (f > goal * 1.04 && k < 1) k = Math.min(1, k + .04); if (Math.abs(k - this.e.scaleDyn) > .001) { this.e.scaleDyn = k; this.size(); } } }
+  }
+}
+export { clock };
