@@ -82,7 +82,7 @@ With `npm run dev` running in another terminal and Playwright available (`npm i 
 npm test
 ```
 
-This drives the real game in headless Chromium: the same world at any frame rate, car geometry and braking distances, the autopilot over many kilometres of every map in bad weather, the road 198 km out, every main control, settings with revert, and save / continue.
+This drives the real game in headless Chromium: the same world at any frame rate, car geometry and braking distances, the autopilot over many kilometres of every map in bad weather, the road 198 km out, no solid object in the carriageway, every main control, settings with revert, and save / continue.
 
 ## Known limits
 
