@@ -1,22 +1,25 @@
 import { clamp, hash, lerp, Rng, smooth } from '../core/util';
 import type { Biome, SectionType } from './types';
+/** How far the ground falls away under a bridge. */
+export const BRIDGE_DROP = 9;
 export const DS = 2, CH = 48, CLEN = DS * CH;
 export interface Plan { i: number; sec: SectionType; k: number; n: number; secId: number; junction: boolean; name: string; s0: number }
 /** One endless ribbon. Samples every 2 m; everything is a pure function of (seed, distance), generated ahead and trimmed behind. */
 export class Road {
   x: number[] = []; y: number[] = []; z: number[] = []; h: number[] = []; k: number[] = []; hw: number[] = []; ext: number[] = []; tun: number[] = []; brg: number[] = []; side: number[] = [];
   base = 0; plans = new Map<number, Plan>(); private planned = -1; private secId = 0; private last = ''; private st = { mode: 0, left: 60, k: 0, L: 0, t: 0, tr: 0, sign: 1, ext: 1, vy: 0 }; private rng: Rng; private prng: Rng;
-  private cells = new Map<string, number[]>(); version = 0;
+  private cells = new Map<string, number[]>(); private seen = new Map<string, number>(); version = 0;
   constructor(public seed: number, public b: Biome, public density = 1) {
     this.rng = new Rng(seed, 11); this.prng = new Rng(seed, 23); this.x.push(0); this.z.push(0); this.y.push(b.base(0, 0)); this.h.push(0); this.k.push(0); this.pushAttr(0); this.index(0);
   }
   get end() { return this.base + this.x.length - 1; } get length() { return this.end * DS; }
   plan(i: number): Plan {
     while (this.planned < i) {
-      const pr = this.prng, c = this.b.sections.filter(s => (s.id !== this.last || this.b.sections.length < 2) && (!s.after || s.after.includes(this.last)) && s.w > 0 && (s.min || 0) <= this.planned + 1); let t = pr.next() * c.reduce((a, s) => a + s.w, 0); let sec = c[0]; for (const s of c) { t -= s.w; if (t <= 0) { sec = s; break; } }
+      const pr = this.prng, c = this.b.sections.filter(s => (s.id !== this.last || this.b.sections.length < 2) && (!s.after || s.after.includes(this.last)) && s.w > 0 && (s.min || 0) <= this.planned + 1); // whatever has not been seen for a while becomes steadily more likely, so every kind of place turns up within a few kilometres
+      const W = c.map(s => s.w * Math.min(6, .3 + ((this.secId - (this.seen.get(s.id) ?? -2)) / this.b.sections.length) ** 1.7)); let t = pr.next() * W.reduce((a, w) => a + w, 0); let sec = c[0]; if (this.secId) for (const [q, s] of c.entries()) { t -= W[q]; if (t <= 0) { sec = s; break; } }
       const n = pr.int(sec.len[0], sec.len[1]); const id = this.secId++; const name = sec.name ? this.b.names(new Rng(this.seed, id, 5)) : ''; let since = 2; const s0 = this.planned + 1;
       for (let k = 0; k < n; k++) { let j = false; if (sec.junction && k > 0 && k < n - 1 && since >= 2) { j = pr.chance(sec.junction * this.density); } since = j ? 0 : since + 1; this.plans.set(++this.planned, { i: this.planned, sec, k, n, secId: id, junction: j, name, s0 }); }
-      this.last = sec.id;
+      this.last = sec.id; this.seen.set(sec.id, id);
     } return this.plans.get(i);
   }
   private pushAttr(i: number) {
@@ -62,6 +65,8 @@ export class Road {
   lanes(s: number) { const sp = this.spec(s), hw = Math.max(2.4, this.at(this.hw, s) - (sp.park || 0)), n = Math.max(1, Math.floor(sp.lanes + .01)); return { n, lw: hw / n, sp, hw }; }
   /** Middle of a lane, moving in early where the street ahead is narrower. */
   laneLat(s: number, dir: number, lane: number) { let m = 1e9; for (const a of [0, 26, 52]) { const q = this.lanes(Math.max(0, s + dir * a)); m = Math.min(m, (Math.min(lane, q.n - 1) + .5) * q.lw * (q.n === 1 && q.lw < 2.6 ? 1.12 : 1)); } return dir * m; }
+  /** Level of the water under a bridge at arc length s, far below everything elsewhere. */
+  water(s: number) { const p = this.plan(Math.max(0, Math.floor(s / CLEN))); return p.sec.bridge ? this.pos((p.s0 + p.n / 2) * CLEN).y - BRIDGE_DROP + 1.3 : -1e9; }
   spec(s: number) { return this.plan(Math.max(0, Math.floor(s / CLEN))).sec.road; }
   seedAt(i: number) { return hash(this.seed, i, 3) * 1e9; }
 }

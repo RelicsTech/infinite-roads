@@ -14,7 +14,7 @@ import type { World } from './world';
 import { PAINTS } from './biomes';
 type V3 = [number, number, number];
 export const MODELS = [...CARS.map(c => c.id), 'van', 'truck', 'bus'];
-export const DIM: Record<string, { L: number; W: number; r: number; wb: number; head: [number, number]; h: number }> = Object.fromEntries([...CARS.map(c => [c.id, { L: c.body.L, W: c.body.W, r: c.body.r, wb: c.body.wb, head: [c.body.W * .36, c.body.nose * .82], h: c.body.H }]), ['van', { L: 5.6, W: 2, r: .34, wb: 3.5, head: [.72, .85], h: 2.4 }], ['truck', { L: 16.2, W: 2.5, r: .51, wb: 11, head: [.9, .7], h: 3.7 }], ['bus', { L: 12, W: 2.5, r: .48, wb: 6.3, head: [.88, .75], h: 3 }]]) as any;
+export const DIM: Record<string, { L: number; W: number; r: number; wb: number; head: [number, number]; h: number }> = Object.fromEntries([...CARS.map(c => [c.id, { L: c.body.L, W: c.body.W, r: c.body.r, wb: c.body.wb, head: [c.body.W * .36, c.body.nose * .82], h: c.body.H }]), ['van', { L: 5.5, W: 2, r: .345, wb: 3.45, head: [.70, .79], h: 2.36 }], ['truck', { L: 16.2, W: 2.5, r: .51, wb: 11, head: [.9, .7], h: 3.7 }], ['bus', { L: 12, W: 2.5, r: .48, wb: 6.3, head: [.88, .75], h: 3 }]]) as any;
 /** Number plates painted per country. */
 export function plate(a: Atlas, country: string, key: string, r: Rng) {
   const l = () => 'ABEKMHOPCTX'[r.int(0, 10)], L2 = () => String.fromCharCode(65 + r.int(0, 25)), n = (k: number) => Array.from({ length: k }, () => r.int(0, 9)).join(''); const us = country === 'us', w = us ? 150 : 232, h = us ? 76 : 50;

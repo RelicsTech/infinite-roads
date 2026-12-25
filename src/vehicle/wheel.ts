@@ -11,6 +11,8 @@ const RIM: Record<string, { n: number; w0: number; w1: number; split: number; le
   euro: { n: 7, w0: .014, w1: .013, split: .15, lean: 0, dish: .20, m: { l: L.paint, c: [.66, .67, .69], k: K.chrome }, lip: CR, k: .765 },
   lux: { n: 12, w0: .011, w1: .009, split: .075, lean: 0, dish: .13, m: { l: L.paint, c: [.78, .79, .80], k: K.chrome }, lip: CR, k: .775 },
   suv: { n: 5, w0: .030, w1: .026, split: .19, lean: 0, dish: .13, m: { l: L.paint, c: [.50, .51, .53], k: K.chrome }, lip: { l: L.paint, c: [.03, .03, .032], k: K.paint }, k: .74 },
+  van: { n: 8, w0: .020, w1: .030, split: 0, lean: 0, dish: .10, m: { l: L.paint, c: [.42, .43, .44], k: K.chrome }, lip: { l: L.paint, c: [.30, .31, .32], k: K.paint }, k: .66 },
+  truck: { n: 10, w0: .024, w1: .040, split: 0, lean: 0, dish: .34, m: { l: L.paint, c: [.34, .35, .36], k: K.paint }, lip: { l: L.paint, c: [.26, .27, .28], k: K.paint }, k: .57 },
   sport: { n: 10, w0: .013, w1: .009, split: .11, lean: 0, dish: .30, m: { l: L.paint, c: [.045, .045, .048], k: K.paint }, lip: { l: L.paint, c: [.35, .35, .36], k: K.chrome }, k: .795 },
   pickup: { n: 6, w0: .042, w1: .050, split: 0, lean: 0, dish: .17, m: { l: L.paint, c: [.74, .75, .77], k: K.chrome }, lip: CR, k: .63 },
 };

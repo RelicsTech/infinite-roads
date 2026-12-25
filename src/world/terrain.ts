@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../core/util';
-import { Road, extent } from './road';
+import { BRIDGE_DROP, Road, extent } from './road';
 import type { Biome, RoadSpec } from './types';
-export const BRIDGE_DROP = 9;
+export { BRIDGE_DROP };
 /** Cross-section height next to the carriageway, relative to the road edge; shared by mesh building and tyre contact. */
 export function edgeLevel(r: RoadSpec) { return r.curb ? .1 : -.24; }
 export function edgeProfile(r: RoadSpec, e: number) { if (r.curb) return e < .06 ? .14 * e / .06 : e < r.walk + .25 ? .14 : lerp(.14, .1, clamp((e - r.walk - .25) / .8)); const s = r.shoulder; return e < s ? -.05 * e / Math.max(.1, s) : lerp(-.05, -.24, smooth(s, s + 1.5, e)); }

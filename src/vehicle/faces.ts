@@ -67,6 +67,16 @@ export function faces(c: CarSpec, s: Skin, S: Shapes, h: Geo, mid = false) {
       // boot lid, lip spoiler, diffuser, pipes
       if (fine) { S.cut(h, [[R(.70), b.deck - .02], [R(.68), ru[1] + .01]]); S.cut(h, [[R(.60), rl[1] - .01], [R(.57), .515], [P, .500]]); } S.mould(h, R(.76), P, [s.ys(s.zr - .12) - .012, s.ys(s.zr) - .008], .030, [[0, .0], [.35, .014], [.85, .022], [1, .0]], PA, .10); S.blade(h, R(.70), P, [.215, .200], [.330, .345], BK, { r: .035 }); if (!lx) for (const x of [.10, .24]) S.blade(h, R(x + .010), R(x), .200, .300, GB, { off: .014, r: .004 }); if (lx) { S.blade(h, R(.70), R(.46), .245, .310, CR, { r: .018, off: .008 }); S.blade(h, R(.685), R(.475), .258, .297, DARK, { r: .014, off: .013 }); } else { exhaust(.50, .262, .043); exhaust(.60, .262, .043); } S.blade(h, R(.80, .02), R(.66), .405, .428, RED, { r: .006, off: .003 }); break;
     }
+    case 'van': {
+      if (mid) { badge(.86, .050); break; }
+      const g0 = [.700, .700, .715], g1 = [.800, .800, .790]; S.blade(h, 0, F(.52), g0, g1, MESH, { open: true, r: .02 }); S.bars(h, 0, F(.51), g0, g1, 3, BK, { open: true, w: .014, off: .008 });
+      const a = F(.58), d = F(.86, .22), lo = [.690, .705, .760], up = [.850, .905, .985]; S.blade(h, a, d, lo, up, HOUSE, { r: .035 }); S.frame(h, a, d, lo, up, .006, .005, BK, { r: .035 }); S.lens(h, F(.70), .785, .062, HEAD, DC, .008); S.blade(h, F(.80, .06), d - .03, [.770, .80], [.900, .955], AMBER, { off: .008, r: .012 });
+      S.mould(h, 0, s.ts(s.fa - b.arch - .02), .44, .22, [[0, .0], [.12, .024], [.88, .028], [1, .003]], BK, .05); S.blade(h, 0, F(.55), .39, .52, MESH, { open: true, r: .02, off: .026 }); S.mould(h, P, s.ts(s.ra + b.arch + .02), .44, .20, [[0, .0], [.12, .030], [.88, .036], [1, .003]], BK, .05); sideStrip(.60, .075, BK);
+      const r0 = R(.90, .07), r1 = R(.82); S.blade(h, r0, r1, .78, 1.24, RED, { r: .014, off: .006, dome: .008 }); S.blade(h, r0, r1, 1.10, 1.20, AMBER, { r: .010, off: .014, dome: .006 }); S.blade(h, r0, r1, .92, 1.00, REV, { r: .010, off: .014, dome: .006 });
+      // twin rear doors: centre gap, hinges and handle
+      if (fine) { S.cut(h, [[P, .56], [P, 1.37]], .006); S.cut(h, [[R(.80), .56], [R(.80), 1.37]]); S.cut(h, [[P, .56], [R(.80), .56]]); for (const y of [.70, 1.28]) S.blade(h, R(.815), R(.74), y, y + .035, BK, { r: .008, off: .010 }); S.blade(h, R(.16), R(.05), .98, 1.02, BK, { r: .012, off: .014 }); }
+      const sl = (y: number, u: number, off: number) => s.screen(false, u, y, off); h.grid(1, 6, (u, v) => sl(v, (u - .5) * .05, .006), PA, false, () => [0, 0]); h.grid(4, 6, (u, v) => sl(v, .80 + u * .18, .004), PA, false, () => [0, 0]); h.grid(6, 2, (u, v) => sl(v * .16, u, .005), PA, false, () => [0, 0]); h.grid(6, 2, (u, v) => sl(.78 + v * .2, u, .005), PA, false, () => [0, 0]); break;
+    }
     case 'suv': {
       if (mid) { badge(.850, .040); badge(1.075, .036, true); break; }
       const g0 = [.640, .640, .655], g1 = [.815, .815, .800]; S.blade(h, 0, F(.40), g0, g1, MESH, { open: true, r: .030 }); S.bars(h, 0, F(.39), g0, g1, hi ? 5 : 3, SILVER, { open: true, w: .014, off: .008, dome: .006 }); S.frame(h, 0, F(.40), g0, g1, .016, .014, CR, { open: true, r: .030 });
